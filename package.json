@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "build:songs": "node scripts/generate-songs-manifest.js"
+    "build:songs": "node scripts/generate-songs-manifest.js",
+    "test": "node --test"
   }
 }

@@ -71,11 +71,11 @@ export function detectSongKey(tracks) {
   const sampleRate = refBuffer.sampleRate;
   const totalSamples = refBuffer.length;
 
-  // Downsample 4x (~11kHz) com janela de 4096 (~371ms) para separar bem cada semitom
+  // Downsample 4x (~11kHz) com média anti-aliasing e janela de 4096 (~371ms)
   const downsampleFactor = 4;
   const effectiveRate = sampleRate / downsampleFactor;
   const frameSize = 4096;
-  const numWindows = 12;
+  const numWindows = 24;
 
   // Janela de Hann pré-calculada
   const hann = new Float32Array(frameSize);
@@ -99,7 +99,8 @@ export function detectSongKey(tracks) {
       if (pos + frameSize * downsampleFactor >= chData.length) continue;
 
       for (let i = 0; i < frameSize; i++) {
-        frameBuffer[i] += chData[pos + i * downsampleFactor];
+        const base = pos + i * downsampleFactor;
+        frameBuffer[i] += (chData[base] + chData[base + 1] + chData[base + 2] + chData[base + 3]) * 0.25;
       }
     }
 
