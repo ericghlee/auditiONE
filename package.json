@@ -1,0 +1,10 @@
+{
+  "name": "auditione",
+  "version": "1.0.0",
+  "description": "Player web multi-track para audições musicais",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build:songs": "node scripts/generate-songs-manifest.js"
+  }
+}

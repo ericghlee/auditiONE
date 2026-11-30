@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>auditiONE — Player de Audição</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Cabeçalho -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="assets/logo.png" alt="Logo auditiONE" class="brand-logo-img" />
+        <div>
+          <h1>auditiONE</h1>
+          <p class="subtitle">Toque junto com a banda na sua audição</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="btn btn-primary" for="folder-input" title="Abrir uma pasta de músicas do seu computador">
+          📁 Abrir pasta do computador
+        </label>
+        <input id="folder-input" type="file" webkitdirectory directory multiple hidden />
+
+        <button id="refresh-btn" class="btn btn-secondary" title="Atualizar lista de músicas">
+          🔄 Atualizar lista
+        </button>
+      </div>
+    </header>
+
+    <div class="main-layout">
+      <!-- Passo 1: Lista de Músicas -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <div>
+            <span class="step-tag">PASSO 1</span>
+            <h2>Escolha a música</h2>
+          </div>
+          <span id="song-count" class="badge">0</span>
+        </div>
+
+        <div class="search-box">
+          <input id="song-search" type="search" placeholder="Buscar música pelo nome..." autocomplete="off" />
+        </div>
+
+        <ul id="song-list" class="song-list"></ul>
+
+        <div id="sidebar-empty" class="empty-hint hidden">
+          <p><strong>Nenhuma música carregada ainda.</strong></p>
+          <p class="small">
+            Clique em <strong>Abrir pasta do computador</strong> lá em cima e escolha a pasta onde estão os arquivos MP3 da música.
+          </p>
+        </div>
+      </aside>
+
+      <!-- Área Principal -->
+      <main class="stage">
+        <!-- Tela Inicial -->
+        <div id="welcome-state" class="welcome-state">
+          <div class="welcome-card">
+            <div class="welcome-icon" aria-hidden="true">🎶</div>
+            <h2>Bem-vindo ao auditiONE</h2>
+            <p>
+              Aqui você escolhe uma música e desliga apenas o instrumento que o músico vai tocar ao vivo.
+            </p>
+            <div class="welcome-tips">
+              <div class="tip-item">
+                <span class="tip-num">1</span>
+                <div><strong>Escolha a música</strong> na lista ao lado (ou abra uma pasta do computador).</div>
+              </div>
+              <div class="tip-item">
+                <span class="tip-num">2</span>
+                <div><strong>Clique no instrumento que o músico vai tocar</strong> para deixá-lo em silêncio.</div>
+              </div>
+              <div class="tip-item">
+                <span class="tip-num">3</span>
+                <div><strong>Aperte o botão Tocar</strong> e acompanhe o restante da banda.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Player Ativo -->
+        <div id="player-workspace" class="player-workspace hidden">
+          <!-- Passo 2: Escolha do Instrumento -->
+          <section class="card audition-role-card">
+            <div class="section-header">
+              <div>
+                <span class="step-tag">PASSO 2</span>
+                <h3>Qual instrumento o músico vai tocar?</h3>
+                <p>Clique no instrumento abaixo para deixá-lo em silêncio enquanto o restante da banda toca.</p>
+              </div>
+            </div>
+            <div id="audition-role-pills" class="role-pills"></div>
+          </section>
+
+          <!-- Passo 3: Tocar a Música -->
+          <section class="card song-header-card">
+            <div class="song-title-row">
+              <div>
+                <span class="step-tag">PASSO 3 • TOCANDO AGORA</span>
+                <h2 id="current-song-title">—</h2>
+              </div>
+              <div id="loading-indicator" class="loading-pill hidden">
+                <span class="spinner"></span>
+                <span id="loading-text">Preparando áudio...</span>
+              </div>
+            </div>
+
+            <div class="transport-bar">
+              <div class="transport-buttons">
+                <button id="play-pause-btn" class="btn-play" title="Tocar ou pausar (Barra de espaço)">
+                  ▶ Tocar
+                </button>
+                <button id="restart-btn" class="btn-icon" title="Voltar para o início da música">
+                  ⏮ Recomeçar
+                </button>
+                <button id="back5-btn" class="btn-icon" title="Voltar 5 segundos">↺ -5s</button>
+                <button id="fwd5-btn" class="btn-icon" title="Avançar 5 segundos">+5s ↻</button>
+              </div>
+
+              <div class="timeline-wrapper">
+                <span id="current-time" class="time-label">00:00</span>
+                <input id="seek-bar" type="range" min="0" max="100" step="0.1" value="0" aria-label="Progresso da música" />
+                <span id="total-time" class="time-label">00:00</span>
+              </div>
+
+              <div class="master-volume">
+                <span>🔊 Volume Geral</span>
+                <input id="master-volume-slider" type="range" min="0" max="2" step="0.01" value="1" aria-label="Volume geral" />
+                <span id="master-volume-label" class="vol-label">100%</span>
+              </div>
+            </div>
+
+            <!-- Controle de Tom em Tempo Real -->
+            <div class="pitch-bar">
+              <div class="pitch-top-row">
+                <div class="pitch-info">
+                  <span class="pitch-title">🎵 Tom da música</span>
+                  <label class="original-key-label" for="original-key-select">
+                    Tom original:
+                    <select id="original-key-select" class="original-key-select"></select>
+                  </label>
+                  <span id="detected-key-badge" class="detected-badge hidden"></span>
+                </div>
+                <div class="pitch-controls">
+                  <button id="pitch-down-btn" class="btn-icon" title="Descer 1 semitom">− 1 semitom</button>
+                  <button id="pitch-reset-btn" class="pitch-badge" title="Clique para voltar ao tom original">
+                    Tom original
+                  </button>
+                  <button id="pitch-up-btn" class="btn-icon" title="Subir 1 semitom">+ 1 semitom</button>
+                </div>
+              </div>
+
+              <div class="note-selector-row">
+                <span class="note-selector-label">Escolher tom pela nota:</span>
+                <div id="note-pills" class="note-pills"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Ajuste Fino dos Instrumentos -->
+          <section class="mixer-section">
+            <div class="section-header">
+              <div>
+                <h3>Ajuste individual dos instrumentos</h3>
+                <p>Se precisar, ligue, silencie ou ajuste o volume de cada instrumento separadamente.</p>
+              </div>
+              <button id="unmute-all-btn" class="btn btn-secondary">🔊 Ligar todos os instrumentos</button>
+            </div>
+            <div id="stems-grid" class="stems-grid"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
