@@ -580,11 +580,13 @@ function updateBpm(newBpm) {
 countdownToggleBtn.addEventListener('click', () => {
   state.countdownEnabled = !state.countdownEnabled;
   countdownToggleBtn.classList.toggle('is-on', state.countdownEnabled);
+  countdownToggleBtn.setAttribute('aria-pressed', String(state.countdownEnabled));
 });
 
 metronomeToggleBtn.addEventListener('click', async () => {
   state.metronomeEnabled = !state.metronomeEnabled;
   metronomeToggleBtn.classList.toggle('is-on', state.metronomeEnabled);
+  metronomeToggleBtn.setAttribute('aria-pressed', String(state.metronomeEnabled));
 
   if (engine.isPlaying && !metronome.isCountingDown) {
     if (state.metronomeEnabled) {
