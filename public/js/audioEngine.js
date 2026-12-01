@@ -154,7 +154,7 @@ export class MultiTrackAudioEngine {
     }
   }
 
-  play() {
+  play(atCtxTime = null) {
     if (this.isPlaying || this.tracks.size === 0) return;
     this.ensureContext();
 
@@ -163,7 +163,7 @@ export class MultiTrackAudioEngine {
     }
 
     const offset = Math.max(0, Math.min(this.pauseOffset, this.duration));
-    const syncStartTime = this.ctx.currentTime + 0.04;
+    const syncStartTime = atCtxTime ?? this.ctx.currentTime + 0.04;
 
     for (const track of this.tracks.values()) {
       if (offset >= track.buffer.duration) continue;
@@ -179,7 +179,8 @@ export class MultiTrackAudioEngine {
     this.pauseOffset = offset;
     this.isPlaying = true;
 
-    const remainingMs = Math.max(0, (this.duration - offset) * 1000 + 60);
+    const startDelayMs = Math.max(0, (syncStartTime - this.ctx.currentTime) * 1000);
+    const remainingMs = Math.max(0, (this.duration - offset) * 1000 + startDelayMs + 60);
     this.endedTimer = setTimeout(() => {
       if (this.isPlaying) {
         this.isPlaying = false;

@@ -1,8 +1,11 @@
 import { MultiTrackAudioEngine } from './audioEngine.js';
 import { detectStemType, sortStems, parseLocalFilesToSongs } from './stemParser.js';
 import { NOTE_NAMES, detectSongKey } from './keyDetector.js';
+import { detectBeatGrid } from './bpmDetector.js';
+import { MetronomeEngine } from './metronome.js';
 
 const engine = new MultiTrackAudioEngine();
+const metronome = new MetronomeEngine();
 
 const state = {
   songs: [],
@@ -11,6 +14,12 @@ const state = {
   stems: [],
   originalRootIndex: 0,
   originalMode: 'major',
+  bpm: 120,
+  beatPhaseOffset: 0,
+  leadingSilence: 0,
+  countdownEnabled: false,
+  metronomeEnabled: false,
+  tapTimes: [],
   isLoading: false,
   isSeeking: false,
   rafId: null,
@@ -45,6 +54,15 @@ const pitchUpBtn = document.getElementById('pitch-up-btn');
 const originalKeySelect = document.getElementById('original-key-select');
 const detectedKeyBadge = document.getElementById('detected-key-badge');
 const notePillsEl = document.getElementById('note-pills');
+const countdownToggleBtn = document.getElementById('countdown-toggle-btn');
+const metronomeToggleBtn = document.getElementById('metronome-toggle-btn');
+const bpmDownBtn = document.getElementById('bpm-down-btn');
+const bpmUpBtn = document.getElementById('bpm-up-btn');
+const bpmDisplay = document.getElementById('bpm-display');
+const tapTempoBtn = document.getElementById('tap-tempo-btn');
+const metronomeVolumeSlider = document.getElementById('metronome-volume-slider');
+const metronomeVolumeLabel = document.getElementById('metronome-volume-label');
+const countdownBanner = document.getElementById('countdown-banner');
 
 const auditionRolePillsEl = document.getElementById('audition-role-pills');
 const unmuteAllBtn = document.getElementById('unmute-all-btn');
@@ -188,14 +206,22 @@ async function selectSong(song) {
     currentTimeEl.textContent = '00:00';
     totalTimeEl.textContent = formatTime(engine.duration);
 
-    // Detecta o tom original da música automaticamente
-    const detected = detectSongKey(engine.getTracksForAnalysis());
+    // Detecta o tom original e o BPM da música automaticamente
+    const analysisTracks = engine.getTracksForAnalysis();
+    const detected = detectSongKey(analysisTracks);
     state.originalRootIndex = detected.rootIndex;
     state.originalMode = detected.mode;
     originalKeySelect.value = String(detected.rootIndex);
     detectedKeyBadge.textContent = `Detectado: ${detected.label}`;
     detectedKeyBadge.classList.remove('hidden');
     updatePitch(0);
+
+    const beatGrid = detectBeatGrid(analysisTracks);
+    state.leadingSilence = beatGrid.leadingSilence;
+    state.beatPhaseOffset = beatGrid.phaseOffset;
+    updateBpm(beatGrid.bpm);
+    metronome.stop();
+    hideCountdownBanner();
   } catch (err) {
     console.error(err);
     alert(`Não foi possível carregar o áudio: ${err.message}`);
@@ -343,14 +369,42 @@ function toggleStemSolo(key) {
   renderStemsGrid();
 }
 
-function togglePlayPause() {
+async function togglePlayPause() {
   if (state.isLoading || !state.currentSong) return;
+
   if (engine.isPlaying) {
     engine.pause();
+    metronome.stop();
+    hideCountdownBanner();
+    updatePlayButton();
+    return;
+  }
+
+  await engine.ensureContext();
+  const isAtBeginning = engine.pauseOffset <= 0.1;
+
+  if (state.countdownEnabled && isAtBeginning) {
+    engine.pauseOffset = 0;
+    metronome.startWithCountdown({
+      ctx: engine.ctx,
+      bpm: state.bpm,
+      phaseOffset: state.beatPhaseOffset,
+      playDuringSong: state.metronomeEnabled,
+      onCountdownBeat: (beat) => showCountdownBeat(beat),
+      onCountdownEnd: () => hideCountdownBanner(),
+      scheduleSongStart: (songStartTime) => {
+        engine.play(songStartTime);
+        updatePlayButton();
+      },
+    });
   } else {
     engine.play();
+    if (state.metronomeEnabled) {
+      const anchor = engine.startTime - engine.pauseOffset + state.beatPhaseOffset;
+      metronome.startContinuous(engine.ctx, state.bpm, anchor);
+    }
+    updatePlayButton();
   }
-  updatePlayButton();
 }
 
 function updatePlayButton() {
@@ -370,6 +424,8 @@ function startTimeLoop() {
 }
 
 engine.onEnded = () => {
+  metronome.stop();
+  hideCountdownBanner();
   updatePlayButton();
   seekBar.value = '0';
   currentTimeEl.textContent = '00:00';
@@ -392,9 +448,15 @@ unmuteAllBtn.addEventListener('click', () => selectAuditionInstrument(null));
 playPauseBtn.addEventListener('click', togglePlayPause);
 
 restartBtn.addEventListener('click', () => {
+  metronome.stop();
+  hideCountdownBanner();
   engine.seek(0);
   seekBar.value = '0';
   currentTimeEl.textContent = '00:00';
+  if (engine.isPlaying && state.metronomeEnabled) {
+    const anchor = engine.startTime - engine.pauseOffset + state.beatPhaseOffset;
+    metronome.startContinuous(engine.ctx, state.bpm, anchor);
+  }
 });
 
 back5Btn.addEventListener('click', () => {
@@ -492,6 +554,75 @@ originalKeySelect.addEventListener('change', (e) => {
 pitchDownBtn.addEventListener('click', () => updatePitch(engine.semitones - 1));
 pitchUpBtn.addEventListener('click', () => updatePitch(engine.semitones + 1));
 pitchResetBtn.addEventListener('click', () => updatePitch(0));
+
+// Controles do Metrônomo e Contagem
+function showCountdownBeat(beatNumber) {
+  countdownBanner.classList.remove('hidden');
+  const beats = countdownBanner.querySelectorAll('.countdown-beat');
+  beats.forEach((el) => {
+    el.classList.toggle('is-lit', Number(el.dataset.beat) === beatNumber);
+  });
+}
+
+function hideCountdownBanner() {
+  countdownBanner.classList.add('hidden');
+  const beats = countdownBanner.querySelectorAll('.countdown-beat');
+  beats.forEach((el) => el.classList.remove('is-lit'));
+}
+
+function updateBpm(newBpm) {
+  const clamped = Math.max(40, Math.min(220, Math.round(newBpm)));
+  state.bpm = clamped;
+  metronome.setBpm(clamped);
+  bpmDisplay.textContent = `${clamped} BPM`;
+}
+
+countdownToggleBtn.addEventListener('click', () => {
+  state.countdownEnabled = !state.countdownEnabled;
+  countdownToggleBtn.classList.toggle('is-on', state.countdownEnabled);
+});
+
+metronomeToggleBtn.addEventListener('click', async () => {
+  state.metronomeEnabled = !state.metronomeEnabled;
+  metronomeToggleBtn.classList.toggle('is-on', state.metronomeEnabled);
+
+  if (engine.isPlaying && !metronome.isCountingDown) {
+    if (state.metronomeEnabled) {
+      await engine.ensureContext();
+      const anchor = engine.startTime - engine.pauseOffset + state.beatPhaseOffset;
+      metronome.startContinuous(engine.ctx, state.bpm, anchor);
+    } else {
+      metronome.stop();
+    }
+  }
+});
+
+bpmDownBtn.addEventListener('click', () => updateBpm(state.bpm - 1));
+bpmUpBtn.addEventListener('click', () => updateBpm(state.bpm + 1));
+
+tapTempoBtn.addEventListener('click', () => {
+  const now = performance.now();
+  if (state.tapTimes.length > 0 && now - state.tapTimes[state.tapTimes.length - 1] > 2000) {
+    state.tapTimes = [];
+  }
+  state.tapTimes.push(now);
+  if (state.tapTimes.length > 5) state.tapTimes.shift();
+
+  if (state.tapTimes.length >= 2) {
+    let totalDiff = 0;
+    for (let i = 1; i < state.tapTimes.length; i++) {
+      totalDiff += state.tapTimes[i] - state.tapTimes[i - 1];
+    }
+    const avgMs = totalDiff / (state.tapTimes.length - 1);
+    updateBpm(60000 / avgMs);
+  }
+});
+
+metronomeVolumeSlider.addEventListener('input', (e) => {
+  const val = parseFloat(e.target.value);
+  metronome.setVolume(val);
+  metronomeVolumeLabel.textContent = `${Math.round(val * 100)}%`;
+});
 
 // Barra de espaço para tocar/pausar
 document.addEventListener('keydown', (e) => {

@@ -160,6 +160,45 @@
                 <div id="note-pills" class="note-pills"></div>
               </div>
             </div>
+
+            <!-- Controle de Metrônomo e Contagem -->
+            <div class="metronome-bar">
+              <div class="metronome-top-row">
+                <div class="metronome-toggles">
+                  <span class="pitch-title">🥁 Metrônomo</span>
+                  <button id="countdown-toggle-btn" class="toggle-pill" title="Fazer contagem 1, 2, 3, 4 antes da música começar">
+                    ⏱️ Contagem (1-2-3-4)
+                  </button>
+                  <button id="metronome-toggle-btn" class="toggle-pill" title="Manter o clique do metrônomo tocando junto com a música">
+                    🔊 Clique durante a música
+                  </button>
+                </div>
+
+                <div class="bpm-controls">
+                  <button id="bpm-down-btn" class="btn-icon" title="Diminuir 1 BPM">−</button>
+                  <span id="bpm-display" class="bpm-badge">120 BPM</span>
+                  <button id="bpm-up-btn" class="btn-icon" title="Aumentar 1 BPM">+</button>
+                  <button id="tap-tempo-btn" class="btn-icon" title="Clique várias vezes no ritmo da música para definir o BPM">
+                    👆 Bater ritmo
+                  </button>
+                </div>
+              </div>
+
+              <div class="metronome-bottom-row">
+                <div class="metronome-volume">
+                  <span>Volume do clique</span>
+                  <input id="metronome-volume-slider" type="range" min="0" max="3" step="0.05" value="0.7" aria-label="Volume do metrônomo" />
+                  <span id="metronome-volume-label" class="vol-label">70%</span>
+                </div>
+                <div id="countdown-banner" class="countdown-banner hidden" aria-live="polite">
+                  <span class="countdown-label">Prepare-se:</span>
+                  <span class="countdown-beat" data-beat="1">1</span>
+                  <span class="countdown-beat" data-beat="2">2</span>
+                  <span class="countdown-beat" data-beat="3">3</span>
+                  <span class="countdown-beat" data-beat="4">4</span>
+                </div>
+              </div>
+            </div>
           </section>
 
           <!-- Ajuste Fino dos Instrumentos -->
