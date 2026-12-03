@@ -3,6 +3,7 @@ import { detectStemType, sortStems, parseLocalFilesToSongs } from './stemParser.
 import { NOTE_NAMES, detectSongKey } from './keyDetector.js';
 import { detectBeatGrid } from './bpmDetector.js';
 import { MetronomeEngine } from './metronome.js';
+import { trackEvent } from './analytics.js';
 
 const engine = new MultiTrackAudioEngine();
 const metronome = new MetronomeEngine();
@@ -150,6 +151,10 @@ function renderSongList() {
 
 async function selectSong(song) {
   state.currentSong = song;
+  trackEvent('musica_selecionada', {
+    musica: song.title,
+    qtd_instrumentos: song.files.length,
+  });
   renderSongList();
 
   welcomeStateEl.classList.add('hidden');
@@ -234,11 +239,17 @@ async function selectSong(song) {
 }
 
 function selectAuditionInstrument(targetKey) {
+  let selectedLabel = 'Todos';
   for (const stem of state.stems) {
     stem.solo = false;
     stem.muted = targetKey ? stem.key === targetKey : false;
+    if (stem.muted) selectedLabel = stem.label;
     engine.setTrackState(stem.key, { muted: stem.muted, solo: false });
   }
+  trackEvent('instrumento_audicao', {
+    musica: state.currentSong?.title || '',
+    instrumento: selectedLabel,
+  });
   renderAuditionRolePills();
   renderStemsGrid();
 }
@@ -381,6 +392,13 @@ async function togglePlayPause() {
   }
 
   await engine.ensureContext();
+  trackEvent('musica_tocada', {
+    musica: state.currentSong.title,
+    bpm: state.bpm,
+    semitons: engine.semitones,
+    com_contagem: state.countdownEnabled,
+    com_clique: state.metronomeEnabled,
+  });
   const isAtBeginning = engine.pauseOffset <= 0.1;
 
   if (state.countdownEnabled && isAtBeginning) {
@@ -435,6 +453,7 @@ engine.onEnded = () => {
 folderInput.addEventListener('change', (e) => {
   if (!e.target.files || e.target.files.length === 0) return;
   const localSongs = parseLocalFilesToSongs(e.target.files);
+  trackEvent('pasta_local_aberta', { qtd_musicas: localSongs.length });
   setSongs(localSongs);
   if (localSongs.length === 1) {
     selectSong(localSongs[0]);
@@ -551,9 +570,18 @@ originalKeySelect.addEventListener('change', (e) => {
   updatePitch(engine.semitones);
 });
 
-pitchDownBtn.addEventListener('click', () => updatePitch(engine.semitones - 1));
-pitchUpBtn.addEventListener('click', () => updatePitch(engine.semitones + 1));
-pitchResetBtn.addEventListener('click', () => updatePitch(0));
+pitchDownBtn.addEventListener('click', () => {
+  updatePitch(engine.semitones - 1);
+  trackEvent('tom_alterado', { musica: state.currentSong?.title || '', semitons: engine.semitones });
+});
+pitchUpBtn.addEventListener('click', () => {
+  updatePitch(engine.semitones + 1);
+  trackEvent('tom_alterado', { musica: state.currentSong?.title || '', semitons: engine.semitones });
+});
+pitchResetBtn.addEventListener('click', () => {
+  updatePitch(0);
+  trackEvent('tom_alterado', { musica: state.currentSong?.title || '', semitons: 0 });
+});
 
 // Controles do Metrônomo e Contagem
 function showCountdownBeat(beatNumber) {
@@ -581,12 +609,14 @@ countdownToggleBtn.addEventListener('click', () => {
   state.countdownEnabled = !state.countdownEnabled;
   countdownToggleBtn.classList.toggle('is-on', state.countdownEnabled);
   countdownToggleBtn.setAttribute('aria-pressed', String(state.countdownEnabled));
+  trackEvent('metronomo_contagem_toggle', { ativo: state.countdownEnabled });
 });
 
 metronomeToggleBtn.addEventListener('click', async () => {
   state.metronomeEnabled = !state.metronomeEnabled;
   metronomeToggleBtn.classList.toggle('is-on', state.metronomeEnabled);
   metronomeToggleBtn.setAttribute('aria-pressed', String(state.metronomeEnabled));
+  trackEvent('metronomo_clique_toggle', { ativo: state.metronomeEnabled });
 
   if (engine.isPlaying && !metronome.isCountingDown) {
     if (state.metronomeEnabled) {
